@@ -22,21 +22,77 @@ class CPFA_loop_functions;
 #include <functional> // Required for std::hash
 #include <argos3/plugins/simulator/visualizations/qt-opengl/qtopengl_widget.h>
 #include <deque>
+#include "brach_state.h"
+
 
 class CPFA_controller : public BaseController {
 
 	public:
 
 		CPFA_controller();
+		
+		//state for branching
+		BranchState m_eBranchState = BranchState::Searching;
+		
+		//falg for branch or cpfa
+		string m_strBehavior = "cpfa";
 
 		// CCI_Controller inheritence functions
 		void Init(argos::TConfigurationNode &node);
 		void ControlStep();
+		void ControlStepBranch();
 		void Reset();		
 		bool IsHoldingFood();
 		bool IsUsingSiteFidelity();
 		bool IsInTheNest();
 		argos::Real getSimTimeInSeconds();
+
+		//for DDBQ
+		argos::CVector2 GetPosition() const;
+		void SetWheelSpeedsFromHeading(Real desired_heading, Real forward_speed);
+		Real NormalizeAngle(Real angle) const;
+		argos::CVector2 GetClosestNestPosition() const;
+
+		//circling parameters
+		Real m_fPerimeterRadius = 2.0; // Radius of the circular perimeter
+		Real m_fCircleKp = 5.0; // Proportional gain for circle following
+		bool m_bCirclingClockwise = true; // Direction of circling
+		Real m_fPerimeterOffset = .2; // Offset from the perimeter to start circling
+
+		//branching parameters
+		Real m_fHeadRingRadius = 0.5; //radius of the head robot ring
+		Real m_fBlockDist = 0.25; //how close a robot must be to another robot to consider it blocking
+		Real m_fRingTol = 0.3; //tolerance for being on the circling ring
+		Real m_fHeadOffset = 0.15; //distance from head to member robots
+		std::string m_nParentId = "-1"; //id of parent robot im queueing behind
+		argos::Real m_nFollowDist = 0.18; //dESIRED GAP
+		argos::Real m_nFollowTol = 0.05;//folllow tolerance
+		argos::Real m_fAttachAngleTol = ARGOS_PI / 6; //MAXIMUM ANGLE DIFFERENCE TO ATTACH
+		argos::Real m_fAttachRange = 0.35; //MAXIMUM DISTANCE TO ATTACH
+		
+
+		//branching functions
+		bool isBlockedAhead() const;
+		bool IsValidBranchHeadLocation(Real theta);
+		
+
+
+
+		//depot unloading functions
+		size_t m_unUnloadTicks = 0;
+		size_t m_unUnloadTicksmax = 100; //number of ticks to unload at depot
+
+
+		Real m_ExitHalfAngle = ARGOS_PI / 12; //half angle of exit corridor in radians
+		argos::Real m_fExitAngle = ARGOS_PI / 2; //angle of exit corridor center in radians
+		argos::Real m_fExitRadius = 0.8; //radius where robot is clear of exit corridor
+		argos::Real m_fExitTol = 0.25; //how close is "reached" the exit radius
+		bool m_bExiting = false; 
+		bool m_bAtCenter = false;
+
+
+		bool IsInExitCorridor(Real theta) const;
+
 
 		Real FoodDistanceTolerance;
 

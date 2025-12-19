@@ -1,6 +1,8 @@
 #include "CPFA_controller.h"
 #include <unistd.h>
 #include <fstream>
+#include "CPFA_loop_functions.h"
+#include "brach_state.h"
 
 //#include <argos3/core/utility/logging/argos_log.h>
 
@@ -37,10 +39,32 @@ CPFA_controller::CPFA_controller() :
 }
 
 void CPFA_controller::Init(argos::TConfigurationNode &node) {
+	LOG << "Init node tag: " << node.Value() << std::endl;
 	compassSensor   = GetSensor<argos::CCI_PositioningSensor>("positioning");
 	wheelActuator   = GetActuator<argos::CCI_DifferentialSteeringActuator>("differential_steering");
 	proximitySensor = GetSensor<argos::CCI_FootBotProximitySensor>("footbot_proximity");
-	argos::TConfigurationNode settings = argos::GetNode(node, "settings");
+	//argos::TConfigurationNode params = argos::GetNode(node, "params");
+	//argos::TConfigurationNode settings = argos::GetNode(node, "settings");
+	
+	argos::TConfigurationNode settings;
+
+	// If <settings> exists directly under node, use it
+	if(argos::NodeExists(node, "settings")) {
+	    settings = argos::GetNode(node, "settings");
+	}
+	// Else if <params><settings> exists, use that
+	else if(argos::NodeExists(node, "params") && argos::NodeExists(argos::GetNode(node, "params"), "settings")) {
+	    argos::TConfigurationNode params = argos::GetNode(node, "params");
+	    settings = argos::GetNode(params, "settings");
+	}
+	// Else assume node itself is <settings>
+	else {
+	    settings = node;
+	}
+	
+	LOG << "settings tag : " << settings.Value() << std::endl;
+	
+	
 
 	argos::GetNodeAttribute(settings, "FoodDistanceTolerance",   FoodDistanceTolerance);
 	argos::GetNodeAttribute(settings, "TargetDistanceTolerance", TargetDistanceTolerance);
@@ -53,6 +77,8 @@ void CPFA_controller::Init(argos::TConfigurationNode &node) {
 	argos::GetNodeAttribute(settings, "ResultsDirectoryPath",      results_path);
 	argos::GetNodeAttribute(settings, "DestinationNoiseStdev",      DestinationNoiseStdev);
 	argos::GetNodeAttribute(settings, "PositionNoiseStdev",      PositionNoiseStdev);
+	//getflag
+	argos::GetNodeAttribute(settings, "behavior", m_strBehavior);
 	m_pcWheels = GetActuator<CCI_DifferentialSteeringActuator>("differential_steering"); // adding wheels
 	argos::CVector2 p(GetPosition());
 	SetStartPosition(argos::CVector3(p.GetX(), p.GetY(), 0.0));
@@ -65,6 +91,13 @@ void CPFA_controller::Init(argos::TConfigurationNode &node) {
     m_pcLEDs   = GetActuator<CCI_LEDsActuator>("leds");
     controllerID= GetId();//qilu 07/26/2016
 		m_pcLEDs->SetAllColors(CColor::GREEN);
+
+	if (m_strBehavior == "branch") {
+		LOG << "Branch behavior initialized." << std::endl;
+		m_eBranchState = BranchState::Searching;
+	} else {
+		LOG << "CPFA behavior initialized." << std::endl;
+	}
 }
 
 void CPFA_controller::ControlStep() {
@@ -105,7 +138,10 @@ void CPFA_controller::ControlStep() {
 			log_output_stream << "Unknown state" << endl;
 	}
 	*/
-
+    if(m_strBehavior == "branch"){
+    	ControlStepBranch();
+    	return;
+    }
 
     // Update the trail color based on the state
     if (CPFA_state == FOLLOWING_ENTRY_PATH) {
@@ -151,6 +187,335 @@ void CPFA_controller::ControlStep() {
 	CPFA();
 	Move();
 }
+
+//HELPERS FOR DDBQ
+//get robot position
+argos::CVector2 CPFA_controller::GetPosition() const{
+	const argos::CVector3& p = compassSensor->GetReading().Position;
+	return argos::CVector2(p.GetX(), p.GetY());
+}
+
+//normalize angle to [-pi, pi]
+Real CPFA_controller::NormalizeAngle(Real angle) const {
+	while (angle > ARGOS_PI) angle -= 2.0 * ARGOS_PI;
+	while (angle < -ARGOS_PI) angle += 2.0 * ARGOS_PI;
+	return angle;
+}
+
+//set wheel speeds from desired heading
+void CPFA_controller::SetWheelSpeedsFromHeading(Real desired_heading, Real forward_speed) {
+	const argos::CQuaternion& q = compassSensor->GetReading().Orientation;
+	CRadians cZ, cY, cX;
+	q.ToEulerAngles(cZ, cY, cX);
+
+	Real current_heading = cZ.GetValue();
+	Real err = NormalizeAngle(desired_heading - current_heading);
+
+	const Real k_turn = 5.0; // Proportional gain for turning
+	Real turn = k_turn * err;
+
+	Real left = forward_speed + turn;
+	Real right = forward_speed - turn;
+
+	Real maxv = RobotForwardSpeed;
+	// Normalize wheel speeds if any exceeds maximum
+	if(left > maxv) left = maxv;
+	if(right > maxv) right = maxv;
+	if(left < -maxv) left = -maxv;
+	if(right < -maxv) right = -maxv;
+
+	m_pcWheels->SetLinearVelocity(left, right);
+}
+
+//get closest nest position
+argos::CVector2 CPFA_controller::GetClosestNestPosition() const {
+	argos::CVector2 pos = GetPosition();
+	argos::CVector2 closest_nest = LoopFunctions->NestPositions[0];
+
+
+	Real min_distance = (pos - closest_nest).SquareLength();
+
+	for (const auto& nest_position : LoopFunctions->NestPositions) {
+		Real distance = (pos - nest_position).SquareLength();
+		if (distance < min_distance) {
+			min_distance = distance;
+			closest_nest = nest_position;
+		}
+	}
+
+	return closest_nest;
+}
+
+bool CPFA_controller::isBlockedAhead() const {
+	const auto& readings = proximitySensor->GetReadings();
+
+	Real max_val = 0.0;
+	CRadians max_angle = CRadians::ZERO;
+
+	for (const auto& r : readings) {
+		if (r.Value > max_val) {
+			max_val = r.Value;
+			max_angle = r.Angle;
+		}
+	}
+
+	if(max_val < 0.1) {
+		return false; // No significant obstacle detected
+	}
+
+	return (Abs(max_angle.GetValue()) < ARGOS_PI / 6); // Check if the obstacle is within ±30 degrees
+
+}
+
+bool CPFA_controller::IsValidBranchHeadLocation(Real theta) {
+	if(IsInExitCorridor(theta)) {
+		return false; // Invalid if in exit corridor
+	}
+	return true; // Valid location
+}
+
+bool CPFA_controller::IsInExitCorridor(Real theta) const {
+	// Define exit corridor angles (in radians)
+	theta = NormalizeAngle(theta);
+
+	Real exit_Angle = NormalizeAngle(m_fExitAngle);
+
+	theta = NormalizeAngle(theta - exit_Angle);
+	
+	return (fabs(theta) < m_ExitHalfAngle);
+}
+
+void CPFA_controller::ControlStepBranch(){
+
+	LoopFunctions->UpdateRobotInfo(GetId(), GetPosition(), static_cast<int>(m_eBranchState));
+
+	switch(m_eBranchState){
+		case BranchState::Searching:{
+			m_pcLEDs->SetAllColors(CColor::ORANGE);
+
+			// If we somehow already have food, return
+			if(IsHoldingFood()) {
+				m_eBranchState = BranchState::Returning;
+				return;
+			}
+
+			if(LoopFunctions->IsCollidingWithFood(GetPosition())) {
+				SetHoldingFood();
+				m_eBranchState = BranchState::Returning;
+				return;
+			}
+
+			// Drive toward current search target (your repo likely already has this)
+			Move();
+			break;
+
+		}
+		case BranchState::Returning:{
+			m_pcLEDs->SetAllColors(CColor::BLUE);
+
+			const argos::CVector2 nest = GetClosestNestPosition();
+			const argos::CVector2 pos = GetPosition();
+			CVector2 rel  = nest - pos;
+			Real dist = rel.Length();
+			if (dist <0.01) dist = 0.01; // Prevent division
+
+			Real desired_heading = atan2(rel.GetY(), rel.GetX());
+			SetWheelSpeedsFromHeading(desired_heading + ARGOS_PI, RobotForwardSpeed);
+
+			//is blocked ahead by a branch robot, attach and become member
+			if(isBlockedAhead()){
+				Real headingtoNest = atan2(rel.GetY(), rel.GetX());
+				std::string parent = LoopFunctions->FindClosestBlockerInFront(GetId(), pos,  headingtoNest, m_fAttachRange, m_fAttachAngleTol);
+
+				if(parent != ""){
+					m_nParentId = parent;
+					m_eBranchState = BranchState::BranchMember;
+					return;
+				}
+			}
+
+			if (abs(dist-m_fHeadRingRadius) < m_fRingTol) {
+				//on the ring, become head
+				m_eBranchState = BranchState::BranchHead;
+				return;
+			}
+			
+			break;
+		}
+		case BranchState::BranchHead:{
+			m_pcLEDs->SetAllColors(CColor::PURPLE);
+
+			const argos::CVector2 nest = GetClosestNestPosition();
+			const argos::CVector2 pos = GetPosition();
+			CVector2 rel  = nest - pos;
+			Real dist = rel.Length();
+			if(dist < 0.01) dist = 0.01; // Prevent division by zero
+
+			Real R_head = m_fHeadRingRadius;
+			Real tol = m_fRingTol;
+			Real err = dist - R_head;
+
+			//move radially to ring (snap to ring)
+			if(abs(err) > m_fRingTol){
+				argos::CVector2 ur = rel / dist; // Unit vector away from nest
+				argos::CVector2 v = (err > 0 ? ur : -ur); //desired velocity vector
+				Real desired_heading = atan2(v.GetY(), v.GetX());
+				SetWheelSpeedsFromHeading(desired_heading + ARGOS_PI, RobotForwardSpeed * .5);
+				break;
+			}else{
+				
+
+				if(LoopFunctions->TryAcquireDepotSlot()){
+					m_bAtCenter = false;
+					m_bExiting = false;
+					LoopFunctions->IncrementDepotOccupancy();
+					m_eBranchState = BranchState::AtDepot;
+					return;
+				}
+
+				//check if any robot is in the exit corridor
+				Real theta = atan2(rel.GetY(), rel.GetX());
+				if(IsInExitCorridor(theta)){
+					//in exit corridor, become bypassing
+					m_eBranchState = BranchState::Bypassing;
+					return;
+				}
+
+				//on the ring, anchor to it
+				m_pcWheels->SetLinearVelocity(0,0); //stop
+				return;
+			}
+
+			
+
+			break;
+		}
+		case BranchState::BranchMember:{
+			m_pcLEDs->SetAllColors(CColor::ORANGE);
+
+			//check parent validity
+			if(LoopFunctions->m_mapRobots.find(m_nParentId) == LoopFunctions->m_mapRobots.end()){
+				//parent lost, become BranchHead
+				m_nParentId = "";
+				m_eBranchState = BranchState::BranchHead;
+				return;
+			}
+
+			CPFA_loop_functions::RobotInfo parent_info;
+			if(!LoopFunctions->GetRobotInfo(m_nParentId, parent_info)){
+				//parent lost, become BranchHead
+				m_nParentId = "";
+				m_eBranchState = BranchState::BranchHead;
+				return;
+			}
+
+			if (parent_info.state == static_cast<int>(BranchState::AtDepot)) {
+
+				//parent at depot, become BranchHead
+				m_nParentId = "";
+				m_eBranchState = BranchState::BranchHead;
+				return;
+
+			}
+
+			//follow parent
+			argos::CVector2 parent_pos = parent_info.Position;
+			argos::CVector2 pos = GetPosition();
+			CVector2 rel  = parent_pos - pos;
+			Real dist = rel.Length();
+			if(dist < 0.01) dist = 0.01; // Prevent division
+
+			Real err = dist - m_nFollowDist;
+
+			if(abs(err) < m_nFollowTol){
+				//on target, stop
+				m_pcWheels->SetLinearVelocity(0,0);
+				break;
+			}
+
+			argos::CVector2 ur = rel / dist; // Unit vector towards parent
+			Real desired_heading = atan2(ur.GetY(), ur.GetX());
+			SetWheelSpeedsFromHeading(desired_heading + ARGOS_PI, RobotForwardSpeed * .6);
+			
+
+			break;
+		}
+		case BranchState::AtDepot:{
+			m_pcLEDs->SetAllColors(CColor::GREEN);
+			
+			const argos::CVector2 nest = GetClosestNestPosition();
+			const argos::CVector2 pos = GetPosition();
+			CVector2 rel  = nest - pos;
+			Real dist = rel.Length();
+			if(dist < 0.01) dist = 0.01; // Prevent division by zero
+
+			if(!m_bAtCenter){
+				if(dist <  m_fRingTol){
+					m_bAtCenter = true;
+					m_unUnloadTicks = 0;
+					m_pcWheels->SetLinearVelocity(0,0);
+					break;
+				}
+		
+			Real headingToCenter = atan2(rel.GetY(), rel.GetX());
+			Real desired_heading = headingToCenter + ARGOS_PI;
+			SetWheelSpeedsFromHeading(desired_heading, RobotForwardSpeed);
+			break;
+
+			}
+
+			if(!m_bExiting){
+				m_pcWheels->SetLinearVelocity(0,0);
+				m_unUnloadTicks++;
+				if(m_unUnloadTicks > m_unUnloadTicksmax){
+					m_bExiting = true;
+				}
+				break;
+			}
+
+
+			const argos::CVector2 exitpoint = CVector2(0, m_fHeadRingRadius);
+			Real exitpoint_heading = atan2(exitpoint.GetY(), exitpoint.GetX());
+			SetWheelSpeedsFromHeading(exitpoint_heading , RobotForwardSpeed);
+
+			CVector2 relFromNest = pos - nest;
+			Real distFromNest = relFromNest.Length();
+			if(distFromNest > m_fHeadRingRadius + m_fRingTol){
+				m_bExiting = false;
+				m_bAtCenter = false;
+				LoopFunctions->DecrementDepotOccupancy();
+				m_eBranchState = BranchState::Searching;
+				return;
+			}
+
+			break;
+			
+		}
+		case BranchState::Bypassing:{
+			m_pcLEDs->SetAllColors(CColor::RED);
+
+			const argos::CVector2 nest = GetClosestNestPosition();
+			const argos::CVector2 pos = GetPosition();
+			CVector2 rel  = pos - nest;
+
+			Real theta = atan2(rel.GetY(), rel.GetX());
+
+			Real tangential = theta + (m_bCirclingClockwise ? -ARGOS_PI/2 : ARGOS_PI/2);
+			SetWheelSpeedsFromHeading(tangential, RobotForwardSpeed * .6);
+
+
+			if(!IsInExitCorridor(theta)){
+				m_eBranchState = BranchState::BranchHead;
+				return;
+			}
+
+			break;
+		}
+
+	}
+}
+
+
 
 void CPFA_controller::Reset() {
  num_targets_collected =0;
@@ -395,6 +760,7 @@ void CPFA_controller::Departing()
                  Stop();
                  SearchTime = 0;
                  CPFA_state = SEARCHING;
+				 m_eBranchState = BranchState::Searching;
                  travelingTime+=SimulationTick()-startTime;//qilu 10/22
                  startTime = SimulationTick();//qilu 10/22
             
@@ -418,6 +784,7 @@ void CPFA_controller::Departing()
      if(isInformed && distanceToTarget < TargetDistanceTolerance) {
           SearchTime = 0;
           CPFA_state = SEARCHING;
+		  m_eBranchState = BranchState::Searching;
           travelingTime+=SimulationTick()-startTime;//qilu 10/22
           startTime = SimulationTick();//qilu 10/22
 
@@ -755,6 +1122,7 @@ void CPFA_controller::Searching() {
              isUsingSiteFidelity = false; 
              updateFidelity = false; 
 			 CPFA_state = RETURNING;
+			 m_eBranchState = BranchState::Returning;
 			//  argos::LOG << "Robot: " << GetId() << " is at returning state after giving up searching." << std::endl;
              searchingTime+=SimulationTick()-startTime;
              startTime = SimulationTick();
@@ -860,9 +1228,9 @@ void CPFA_controller::Searching() {
 	}
 
 	// Food has been found, change state to RETURNING and go to the nest
-	//else {
-	//	SetTarget(LoopFunctions->NestPosition);
-	//	CPFA_state = RETURNING;
+	//else {opFunctions->NestPosition);
+	//	CPFA_st
+	//	SetTarget(Loate = RETURNING;
 	//}
 }
 

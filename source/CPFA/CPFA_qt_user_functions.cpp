@@ -137,125 +137,125 @@ void CPFA_qt_user_functions::DrawNest() {
 }
 
 void CPFA_qt_user_functions::DrawExitPath2() {
-    // Iterate over the points in exitPath2
-    for (const auto& point : exitPath2) {
-        // Get the coordinates of the point
-        Real x_coordinate = point.GetX();
-        Real y_coordinate = point.GetY();
-        Real elevation = 0.01; // Slight elevation above the floor
+    // // Iterate over the points in exitPath2
+    // for (const auto& point : exitPath2) {
+    //     // Get the coordinates of the point
+    //     Real x_coordinate = point.GetX();
+    //     Real y_coordinate = point.GetY();
+    //     Real elevation = 0.01; // Slight elevation above the floor
 
-        // Define the 3D position of the point
-        CVector3 point_3d(x_coordinate, y_coordinate, elevation);
+    //     // Define the 3D position of the point
+    //     CVector3 point_3d(x_coordinate, y_coordinate, elevation);
 
-        // Draw the point as a cylinder with radius 0.25
-        DrawCylinder(point_3d, CQuaternion(), 0.17, 0.01, CColor::BLUE);
-    }
+    //     // Draw the point as a cylinder with radius 0.25
+    //     DrawCylinder(point_3d, CQuaternion(), 0.17, 0.01, CColor::BLUE);
+    // }
 }
 
 void CPFA_qt_user_functions::DrawPaths() {
     // Define colors for each path
-    CColor path1Color = CColor::BLUE;
-    CColor path2Color = CColor::BLUE;
-    CColor path3Color = CColor::BLUE;
-    CColor path4Color = CColor::BLUE;
+    // CColor path1Color = CColor::BLUE;
+    // CColor path2Color = CColor::BLUE;
+    // CColor path3Color = CColor::BLUE;
+    // CColor path4Color = CColor::BLUE;
 
-    // Draw entryPath1
-    for (size_t i = 0; i < entryPath1.size() - 1; ++i) {
-        CRay3 ray(CVector3(entryPath1[i].GetX(), entryPath1[i].GetY(), 0.01),
-                  CVector3(entryPath1[i + 1].GetX(), entryPath1[i + 1].GetY(), 0.01));
-        DrawRay(ray, path1Color, 1.0);
-    }
+    // // Draw entryPath1
+    // for (size_t i = 0; i < entryPath1.size() - 1; ++i) {
+    //     CRay3 ray(CVector3(entryPath1[i].GetX(), entryPath1[i].GetY(), 0.01),
+    //               CVector3(entryPath1[i + 1].GetX(), entryPath1[i + 1].GetY(), 0.01));
+    //     DrawRay(ray, path1Color, 1.0);
+    // }
 
-    // Draw entryPath2
-    for (size_t i = 0; i < entryPath2.size() - 1; ++i) {
-        CRay3 ray(CVector3(entryPath2[i].GetX(), entryPath2[i].GetY(), 0.01),
-                  CVector3(entryPath2[i + 1].GetX(), entryPath2[i + 1].GetY(), 0.01));
-        DrawRay(ray, path2Color, 1.0);
-    }
+    // // Draw entryPath2
+    // for (size_t i = 0; i < entryPath2.size() - 1; ++i) {
+    //     CRay3 ray(CVector3(entryPath2[i].GetX(), entryPath2[i].GetY(), 0.01),
+    //               CVector3(entryPath2[i + 1].GetX(), entryPath2[i + 1].GetY(), 0.01));
+    //     DrawRay(ray, path2Color, 1.0);
+    // }
 
-    // Draw entryPath3
-    for (size_t i = 0; i < entryPath3.size() - 1; ++i) {
-        CRay3 ray(CVector3(entryPath3[i].GetX(), entryPath3[i].GetY(), 0.01),
-                  CVector3(entryPath3[i + 1].GetX(), entryPath3[i + 1].GetY(), 0.01));
-        DrawRay(ray, path3Color, 1.0);
-    }
+    // // Draw entryPath3
+    // for (size_t i = 0; i < entryPath3.size() - 1; ++i) {
+    //     CRay3 ray(CVector3(entryPath3[i].GetX(), entryPath3[i].GetY(), 0.01),
+    //               CVector3(entryPath3[i + 1].GetX(), entryPath3[i + 1].GetY(), 0.01));
+    //     DrawRay(ray, path3Color, 1.0);
+    // }
 
-    // Draw entryPath4
-    for (size_t i = 0; i < entryPath4.size() - 1; ++i) {
-        CRay3 ray(CVector3(entryPath4[i].GetX(), entryPath4[i].GetY(), 0.01),
-                  CVector3(entryPath4[i + 1].GetX(), entryPath4[i + 1].GetY(), 0.01));
-        DrawRay(ray, path4Color, 1.0);
-    }
+    // // Draw entryPath4
+    // for (size_t i = 0; i < entryPath4.size() - 1; ++i) {
+    //     CRay3 ray(CVector3(entryPath4[i].GetX(), entryPath4[i].GetY(), 0.01),
+    //               CVector3(entryPath4[i + 1].GetX(), entryPath4[i + 1].GetY(), 0.01));
+    //     DrawRay(ray, path4Color, 1.0);
+    // }
 }
 
 void CPFA_qt_user_functions::DrawConnectingLines() {
     // Define color for connecting lines
-    CColor connectingLineColor = CColor::GREEN;
+    // CColor connectingLineColor = CColor::GREEN;
 
-    // Helper function to draw a line between two points
-    auto drawLine = [&](const CVector2& start, const CVector2& end) {
-        CRay3 ray(CVector3(start.GetX(), start.GetY(), 0.01),
-                  CVector3(end.GetX(), end.GetY(), 0.01));
-        DrawRay(ray, connectingLineColor, 1.0);
-    };
+    // // Helper function to draw a line between two points
+    // auto drawLine = [&](const CVector2& start, const CVector2& end) {
+    //     CRay3 ray(CVector3(start.GetX(), start.GetY(), 0.01),
+    //               CVector3(end.GetX(), end.GetY(), 0.01));
+    //     DrawRay(ray, connectingLineColor, 1.0);
+    // };
 
-    // Draw line from last entryPoint1 to first exitPath1
-    if (!entryPath1.empty() && !exitPath1.empty()) {
-        drawLine(entryPath1.back(), {0.205, 0.135});
-    }
+    // // Draw line from last entryPoint1 to first exitPath1
+    // if (!entryPath1.empty() && !exitPath1.empty()) {
+    //     drawLine(entryPath1.back(), {0.205, 0.135});
+    // }
 
-    // Draw line from last entryPoint2 to first exitPath2
-    if (!entryPath2.empty() && !exitPath2.empty()) {
-        drawLine(entryPath2.back(), {-0.205, -0.135});
-    }
+    // // Draw line from last entryPoint2 to first exitPath2
+    // if (!entryPath2.empty() && !exitPath2.empty()) {
+    //     drawLine(entryPath2.back(), {-0.205, -0.135});
+    // }
 
-    // Draw line from last entryPoint3 to first exitPath3
-    if (!entryPath3.empty() && !exitPath3.empty()) {
-        drawLine(entryPath3.back(), {-0.135, 0.205});
-    }
+    // // Draw line from last entryPoint3 to first exitPath3
+    // if (!entryPath3.empty() && !exitPath3.empty()) {
+    //     drawLine(entryPath3.back(), {-0.135, 0.205});
+    // }
 
-    // Draw line from last entryPoint4 to first exitPath4
-    if (!entryPath4.empty() && !exitPath4.empty()) {
-        drawLine(entryPath4.back(), { 0.135, -0.205});
-    }
+    // // Draw line from last entryPoint4 to first exitPath4
+    // if (!entryPath4.empty() && !exitPath4.empty()) {
+    //     drawLine(entryPath4.back(), { 0.135, -0.205});
+    // }
 }
 
 
 
 void CPFA_qt_user_functions::DrawParallelExitPaths() {
     // Define offset for parallel lines
-    Real offset = 0.05;
+    // Real offset = 0.05;
 
-    // Define color for parallel lines
-    CColor parallelColor = CColor::GREEN;
+    // // Define color for parallel lines
+    // CColor parallelColor = CColor::GREEN;
 
-    // Helper function to calculate offset points
-    auto calculateOffsetPoint = [](const CVector2& point, const CVector2& direction, Real offset) {
-        CVector2 mutableDirection = direction; // Create a mutable copy
-        CVector2 normalizedDirection = mutableDirection.Normalize();
-        CVector2 perpendicular(-normalizedDirection.GetY(), normalizedDirection.GetX());
-        return point - perpendicular * offset; // Offset in the opposite direction
-    };
+    // // Helper function to calculate offset points
+    // auto calculateOffsetPoint = [](const CVector2& point, const CVector2& direction, Real offset) {
+    //     CVector2 mutableDirection = direction; // Create a mutable copy
+    //     CVector2 normalizedDirection = mutableDirection.Normalize();
+    //     CVector2 perpendicular(-normalizedDirection.GetY(), normalizedDirection.GetX());
+    //     return point - perpendicular * offset; // Offset in the opposite direction
+    // };
 
-    // Function to draw parallel lines for a given path
-    auto drawParallelLines = [&](const std::vector<CVector2>& path) {
-        for (size_t i = 0; i < path.size() - 1; ++i) {
-            CVector2 direction = path[i + 1] - path[i];
-            CVector2 offsetStart = calculateOffsetPoint(path[i], direction, offset);
-            CVector2 offsetEnd = calculateOffsetPoint(path[i + 1], direction, offset);
+    // // Function to draw parallel lines for a given path
+    // auto drawParallelLines = [&](const std::vector<CVector2>& path) {
+    //     for (size_t i = 0; i < path.size() - 1; ++i) {
+    //         CVector2 direction = path[i + 1] - path[i];
+    //         CVector2 offsetStart = calculateOffsetPoint(path[i], direction, offset);
+    //         CVector2 offsetEnd = calculateOffsetPoint(path[i + 1], direction, offset);
 
-            // Draw the parallel line
-            CRay3 ray(CVector3(offsetStart.GetX(), offsetStart.GetY(), 0.01),
-                      CVector3(offsetEnd.GetX(), offsetEnd.GetY(), 0.01));
-            DrawRay(ray, parallelColor, 1.0);
-        }
-    };
+    //         // Draw the parallel line
+    //         CRay3 ray(CVector3(offsetStart.GetX(), offsetStart.GetY(), 0.01),
+    //                   CVector3(offsetEnd.GetX(), offsetEnd.GetY(), 0.01));
+    //         DrawRay(ray, parallelColor, 1.0);
+    //     }
+    // };
 
-    // Draw parallel lines for all exit paths
-    drawParallelLines(exitPath1);
-    drawParallelLines(exitPath2);
-    drawParallelLines(exitPath3);
-    drawParallelLines(exitPath4);
+    // // Draw parallel lines for all exit paths
+    // drawParallelLines(exitPath1);
+    // drawParallelLines(exitPath2);
+    // drawParallelLines(exitPath3);
+    // drawParallelLines(exitPath4);
 }
 
 void CPFA_qt_user_functions::DrawCircleOnArena() {
@@ -265,7 +265,7 @@ void CPFA_qt_user_functions::DrawCircleOnArena() {
     Real elevation = 0.01;   // Elevation above the floor
 
     // Real radius = 2.5; // Radius of the circle
-    Real radius = 2; // Radius of the circle
+    Real radius = .5; // Radius of the circle
 
     CColor circleColor = CColor::RED;
 
@@ -276,14 +276,14 @@ void CPFA_qt_user_functions::DrawCircleOnArena() {
     /* Adjust the endpoints of the "X" to fit within the circle */
     Real diagonal_offset = radius * 0.7071; // sqrt(2)/2 ensures the endpoints lie within the circle
 
-    /* Draw the "X" using two diagonal rays */
-    CVector3 start1(x_coordinate - diagonal_offset, y_coordinate - diagonal_offset, elevation); // Bottom-left corner
-    CVector3 end1(x_coordinate + diagonal_offset, y_coordinate + diagonal_offset, elevation);   // Top-right corner
-    DrawRay(CRay3(start1, end1), xColor);
+    // /* Draw the "X" using two diagonal rays */
+    // CVector3 start1(x_coordinate - diagonal_offset, y_coordinate - diagonal_offset, elevation); // Bottom-left corner
+    // CVector3 end1(x_coordinate + diagonal_offset, y_coordinate + diagonal_offset, elevation);   // Top-right corner
+    // DrawRay(CRay3(start1, end1), xColor);
 
-    CVector3 start2(x_coordinate - diagonal_offset, y_coordinate + diagonal_offset, elevation); // Top-left corner
-    CVector3 end2(x_coordinate + diagonal_offset, y_coordinate - diagonal_offset, elevation);   // Bottom-right corner
-    DrawRay(CRay3(start2, end2), xColor);
+    // CVector3 start2(x_coordinate - diagonal_offset, y_coordinate + diagonal_offset, elevation); // Top-left corner
+    // CVector3 end2(x_coordinate + diagonal_offset, y_coordinate - diagonal_offset, elevation);   // Bottom-right corner
+    // DrawRay(CRay3(start2, end2), xColor);
 }
 
 // draw entry point from cpfa controller
